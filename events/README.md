@@ -8,6 +8,7 @@ Event namespaces:
 - [Wi-Fi events](./wifi.md)
 - [Defense events](./defense.md)
 - [Portal events](./portal.md)
+- [Network mode events](./network.md)
 - [BLE events](./ble.md)
 - [HID events](./hid.md)
 - [Sensor events](./sensors.md)

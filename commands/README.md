@@ -6,6 +6,7 @@ Command namespaces:
 
 - [System commands](./system.md)
 - [Wi-Fi commands](./wifi.md)
+- [Network mode and remote API commands](./network.md)
 - [Defense commands](./defense.md)
 - [BLE commands](./ble.md)
 - [Storage and HID commands](./storage-hid.md)

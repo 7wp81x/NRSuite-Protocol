@@ -43,6 +43,17 @@ The app displays the firmware version and device ID. Minor version mismatches ar
 
 ## Spec change log
 
+### proto_minor 4 - network mode and remote API
+- Add `NETWORK_MODE_STATUS`, `NETWORK_MODE_START`, `NETWORK_MODE_STOP`,
+  `NETWORK_API_KEY_ROTATE`, and `NETWORK_API_KEY_CLEAR` USB commands.
+- Add an authenticated HTTP API with identity, status, portal, Wi-Fi scan, and
+  remote handshake capture endpoints.
+- Add `network_mode`, `http_api`, and `network_mode_sta` feature flags.
+- Add `network_mode_state` and `network_mode_error` events.
+- API keys are generated over USB, stored on-device as SHA-256 hashes, and
+  returned only once. No generic HTTP command endpoint is exposed.
+- No frame-format or breaking JSON changes; `proto` remains `1`.
+
 ### v1.0 - beta.3.1 additive updates
 - Added `portal_client_seen` with IP, best-effort MAC, User-Agent, request type, and timestamp.
 - Added `request_type` to `captive_data`; GET `/login` and credential-like GET query fields are captured in addition to POST.

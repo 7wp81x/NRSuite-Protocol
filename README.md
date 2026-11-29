@@ -12,7 +12,7 @@ If your change adds, removes, or modifies any command, response field, or frame 
 
 Join the NRSuite Discord server for setup help, build showcases, release news, and development discussion:
 
-[![Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/nnU9QSX5UZ)
+[![Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/xzrPDEWSBN)
 
 Use `#support` for help, `#showcase` for builds, and `#github` for repo/code discussion.
 
@@ -29,14 +29,16 @@ App and firmware releases each declare which spec version they implement. See th
 
 **Current version: `1.0`**
 
-**Draft next version: `1.1` (Mesh Foundation)**
+**Latest additive revision: `proto_minor 4` (network mode and remote API)**
+
+**Draft next major/minor: `1.1` (Mesh Foundation)**
 
 ---
 
 ## Repository layout
 
 - [PROTOCOL-SPEC.md](./PROTOCOL-SPEC.md) - core transport, frame format, session lifecycle, JSON envelope, STATUS response, and error handling
-- [commands/](./commands/README.md) - command reference by radio category, including [mesh commands](./commands/mesh.md)
+- [commands/](./commands/README.md) - command reference by radio category, including [mesh commands](./commands/mesh.md) and [network mode commands](./commands/network.md)
 - [events/](./events/README.md) - event reference by category, including [mesh events](./events/mesh.md)
 - [COMPATIBILITY.md](./COMPATIBILITY.md) - app/firmware/protocol compatibility matrix
 
