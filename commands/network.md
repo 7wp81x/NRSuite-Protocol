@@ -73,7 +73,7 @@ visitor-management endpoints:
 
 ```text
 GET  /api/v1/portal/status
-POST /api/v1/portal/start?ssid=<ssid>&channel=<1-14>&bssid=<optional>&handshake_id=<optional>&idle_kick_seconds=<0|30-600>
+POST /api/v1/portal/start?ssid=<ssid>&channel=<1-14>&mode=<portal|evil_twin>&bssid=<optional>&handshake_id=<optional>&idle_kick_seconds=<0|30-600>
 POST /api/v1/portal/stop
 GET  /api/v1/portal/visitors
 POST /api/v1/portal/operator/register
@@ -83,6 +83,9 @@ GET  /api/v1/portal/submissions?since=<id>&limit=<1-20>
 POST /api/v1/remote/capture/start?bssid=<AA:BB:CC:DD:EE:FF>&channel=<1-14>&timeout_ms=<5000-120000>&deauth=<bool>
 GET  /api/v1/remote/capture/status
 GET  /api/v1/remote/capture/file?offset=<n>&limit=<1-2048>
+POST /api/v1/remote/capture/delete
+
+POST /api/v1/device/reboot
 
 POST /api/v1/portal/template/reset?size=<1-24576>
 POST /api/v1/portal/template/chunk?offset=<n>&last=<bool>&data=<base64>
@@ -100,11 +103,22 @@ the management AP, and exposes the result through
 concurrently.
 
 `POST /api/v1/portal/start` and `/stop` return `202` before changing the
-SoftAP. The phone must reconnect to the new AP and then resume authenticated
-polling. The HTML template must already be uploaded and complete on the device;
-if it is not, `/portal/start` returns `409 template_not_ready` and no AP is
-started. Remote start is only for an authorized lab workflow; the API transport
-is currently plain HTTP on the portal AP.
+SoftAP. The `mode` parameter identifies the feature that owns the session and
+must be either `portal` or `evil_twin`. The phone must reconnect to the new AP
+and then resume authenticated polling. The HTML template must already be
+uploaded and complete on the device; if it is not, `/portal/start` returns `409
+template_not_ready` and no AP is started. Remote start is only for an authorized
+lab workflow; the API transport is currently plain HTTP on the portal AP.
+
+`GET /api/v1/portal/status` reports `portal_mode` (`portal`, `evil_twin`, or
+empty), `portal_session_id` (a nonzero value that changes for each started
+session), `api_events_last_id`, and `api_submissions_last_id`. Clients must use
+`portal_mode` as the authoritative owner of a running session so that reopening
+the app cannot relabel an Evil Twin session as Captive Portal. Persist the last
+processed event/submission cursors together with `portal_session_id`; when the
+session id changes, reset both cursors and process the new session from the
+beginning. The `api_*_last_id` values can be used as an initial high-water mark
+when a client intentionally chooses not to replay an existing ring.
 
 The remote template endpoints write only to the fixed captive-portal HTML path,
 use the existing 24 KB firmware limit, and accept offset-addressed chunks up to
@@ -135,7 +149,9 @@ included under `payload_json.data` when the payload fits the 384-byte capture
 limit. Both rings are retained after portal stop so the operator can reconnect
 to the management AP and retrieve final session data; they reset when the next
 remote portal session starts. Clients should page with the last seen event or
-submission ID and should not re-fetch `since=0` on every poll.
+submission ID and should not re-fetch `since=0` on every poll. Pagination uses
+exclusive `since` cursors and reports the last returned ID; a full page must not
+advance past an item that was not returned.
 
 Remote handshake capture and Evil Twin are separate phases. A capture creates
 a persistent handshake artifact; an Evil Twin start may optionally reference it
@@ -157,18 +173,35 @@ SSID when parsed from the beacon, ready state, file size, frame counter,
 `m1_seen`/`m2_seen`/`m3_seen`/`m4_seen` milestone flags, and error.
 `capture/file` returns a bounded base64 chunk of the committed PCAP;
 callers page through `offset` until `eof` is true. The file is only exposed
-after a complete M1/M2 pair has been committed.
+after a complete M1/M2 pair has been committed. After the client has saved and
+validated the downloaded file, it should call `capture/delete` so the device
+does not retain a stale copy that could be mistaken for a recovered capture.
+
+`device/reboot` requests a full device restart. It returns `202` after
+authentication and is rejected with `409 device_busy` while a portal, scan,
+upload, or capture is active. NVS-backed Remote Mode configuration and API
+pairing are preserved; clients must expect the AP/API to disconnect and verify
+the device identity after reconnecting.
 
 `/api/v1/portal/status` and the remote/legacy capture status endpoints include
-bounded device telemetry: `heap`, `heap_min_free`, `heap_max_alloc`, `uptime`,
-and `reset_reason`. Clients should display this as operational telemetry and
-should not poll `/api/v1/status` separately when the existing endpoint is
-already being polled.
+bounded device telemetry: `heap`, `heap_min_free`, `heap_max_alloc`,
+`heap_largest_8bit`, `uptime`, and `reset_reason`. `heap_largest_8bit` reports
+the largest contiguous 8-bit-capable free block and is the preferred signal for
+diagnosing fragmentation that can break DHCP or captive-portal page delivery.
+Clients should display this as operational telemetry and should not poll
+`/api/v1/status` separately when the existing endpoint is already being polled.
 
 API failures remain JSON responses. The shared listener never redirects
 `/api/` requests to the victim portal: missing/invalid authentication returns
 `401`, unknown API paths return `404`, and unavailable portal state returns
 `409`.
+
+After a Remote portal stop, the firmware preserves the bounded event and
+submission rings long enough for the client to perform its final drain poll
+(approximately 8 seconds), then releases those session buffers and any storage
+lease. Clients must fetch final events/submissions during that drain window;
+idle screens should not continue polling after the session and transition state
+are both inactive.
 
 The unauthenticated identity endpoint is intentionally bounded. It exists so
 the Android app can distinguish "no NRSuite API" from "NRSuite API found but no
@@ -201,6 +234,7 @@ Authenticated status response:
   "heap": 98000,
   "heap_min_free": 90000,
   "heap_max_alloc": 60000,
+  "heap_largest_8bit": 60000,
   "features": ["network_mode", "http_api", "http_api_status", "http_api_network_stop"],
   "network_running": true,
   "network_mode": "ap",
