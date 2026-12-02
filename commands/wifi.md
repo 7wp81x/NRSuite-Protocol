@@ -86,11 +86,13 @@ PMKID capture and Pwngrid advertising are out of scope.
 | `START_BEACON` | `{ssids:"SSID1\nSSID2",band?:"auto",channel,interval_ms,random_bssid,hidden}` | `{ok:true,ssids,channel}` | |
 | `STOP_BEACON` | none | `{ok:true,sent,ssids}` | |
 | `BEACON_STATUS` | none | `{ok:true,active,ssids,sent,channel}` | |
-| `START_PORTAL` | `{ssid,band?:"auto",channel,bssid?,show_notice?:bool=true}` | `{ok:true}` or `{ok:false,error:"regulatory_channel_blocked"|"softap_start_failed",msg,channel,allowed_*_channels}` | `portal_client_seen`, `portal_viewed`, `captive_data`, `client_associated` |
+| `START_PORTAL` | `{ssid,band?:"auto",channel,bssid?,show_notice?:bool=true,dns_hijack?:bool=true,idle_kick_seconds?:int=120}` | `{ok:true,capture_active,capture_target,dns_up,clients,idle_kick_seconds,visitor_count,visitors_total}` or `{ok:false,error:"regulatory_channel_blocked"|"html_not_ready"|"softap_start_failed"|"capture_start_failed",msg,channel,allowed_*_channels}` | `portal_client_seen`, `portal_sta_count`, `portal_client_kicked`, `portal_viewed`, `portal_dns_hijack`, `captive_data`, `client_associated` |
 | `STOP_PORTAL` | none | `{ok:true}` | |
 | `RESET_HTML` | `{size}` | `{ok:true}` | `debug` events; creates/truncates the portal HTML file |
 | `SET_HTML_CHUNK` | `{data:"<base64>",last:bool,offset?:number}` | `{ok:true}` | `debug` events; writes directly to portal storage |
-| `PORTAL_STATUS` | none | `{ok:true,running,html_size,html_expected,html_complete}` | |
+| `PORTAL_STATUS` | none | `{ok:true,running,html_size,html_expected,html_complete,capture_active,capture_target,dns_up,clients,idle_kick_seconds,operator_registered,visitor_count,visitors_total,visitors_kicked}` | |
+| `PORTAL_VISITORS` | none | `{ok:true,running,idle_kick_seconds,operator_registered,visitor_count,visitors_total,visitors_kicked,visitors:[{mac,ip,user_agent,request_type,request_count,active,has_submitted,kicked,last_activity_ms,idle_ms,last_kick_ms}]}` | |
+| `PORTAL_VISITOR_KICK` | `{mac,reason?:"manual"}` | `{ok:true,state:"kicked"|"already_disconnected",mac,idle_kick_seconds,visitor_count,...}` or `{ok:false,state:"invalid_mac"|"operator_protected"|"deauth_failed"}` | `portal_client_kicked` |
 
 > Captive Portal and Evil Twin currently fail fast with a visible Android error;
 > they do not silently change channels. Evil Twin must use the target AP channel
@@ -99,7 +101,10 @@ PMKID capture and Pwngrid advertising are out of scope.
 
 Portal data capture:
 
-- `captive_data` is emitted for POST `/login`, GET `/login`, and credential-like GET query parameters on `/` and `/continue`. `request_type` identifies the request form.
+- `START_PORTAL` requires a completed file-backed upload at `/portal/index.html`. The upload completion state is preserved across the internal portal runtime stop/start cycle; if the file is missing or the upload did not complete, the AP is not started and the command returns `html_not_ready`.
+- `captive_data` is emitted for POST `/`, `/login`, `/submit`, `/connect`, `/signin`, `/auth`, and `/authorize`; GET `/login` and credential-like GET query parameters on `/` and `/continue` are also captured. `request_type` identifies the request form.
+- `/` and `/continue` serve portal content, the form routes above handle submissions, and unmatched paths redirect to `/`. Firmware advertises `192.168.4.1` as the DHCP DNS server and best-effort intercepts plaintext IPv4 UDP DNS sent to external resolvers. Set `dns_hijack:false` to disable only the custom-resolver interception; DHCP DNS, wildcard DNS, and forced routes remain active.
+- `capture_active` reports whether EAPOL capture is running. `capture_target` reports whether a target BSSID was supplied. `dns_up` reports whether the wildcard portal DNS listener is bound. `clients` is the current SoftAP station count.
 
 Portal HTML storage:
 
